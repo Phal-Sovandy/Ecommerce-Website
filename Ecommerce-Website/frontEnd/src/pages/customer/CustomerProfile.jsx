@@ -158,10 +158,10 @@ function CustomerProfile() {
         </p>
         <ul className="info">
           <li title="Email">
-            <FontAwesomeIcon icon={faEnvelope} /> phalsovandy007@gmail.com
+            <FontAwesomeIcon icon={faEnvelope} /> {profileInfo.email}
           </li>
           <li title="Phone">
-            <FontAwesomeIcon icon={faPhone} /> 0967273000
+            <FontAwesomeIcon icon={faPhone} /> {profileInfo.phone_number}
           </li>
           <li title="Address Line 1">
             <FontAwesomeIcon icon={faLocationDot} /> SihanoukVille, Ek reach

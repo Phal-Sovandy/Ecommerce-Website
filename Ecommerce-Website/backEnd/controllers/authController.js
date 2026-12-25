@@ -6,6 +6,9 @@ import {
   updateAdminPassword,
 } from "../repositories/resetPassword.js";
 
+import { issueCode, consumeCode } from "../utils/resetCodes.js";
+import { canSendResetCode, sendResetCode } from "../utils/mailer.js";
+
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
@@ -38,7 +41,6 @@ export async function login(req, res) {
     if (!isMatch)
       return res.status(401).json({ message: "Invalid credentials" });
 
-    console.log({ user, role, error });
     // Determine the correct ID based on user role
     let userId;
     if (role === 'customer') {
@@ -62,8 +64,6 @@ export async function login(req, res) {
         expiresIn: "1d",
       }
     );
-    
-    console.log('Generated token with payload:', { id: userId, role });
 
     res.json({ token });
   } catch (err) {
@@ -72,53 +72,91 @@ export async function login(req, res) {
   }
 }
 
-export async function resetPassword(req, res) {
-  const { contact, newPassword } = req.body;
+// Finds the active account for an email or phone number.
+async function findResetAccount(contact) {
+  const { customer, seller, admin } = await findUserByContact(contact);
 
-  if (!contact || !newPassword) {
+  if (customer?.details.status) {
+    return {
+      key: `customer:${customer.customer_id}`,
+      email: customer.details.email,
+      updatePassword: (hash) =>
+        updateCustomerPassword(customer.customer_id, hash),
+    };
+  }
+  if (seller?.details.status) {
+    return {
+      key: `seller:${seller.seller_id}`,
+      email: seller.details.email,
+      updatePassword: (hash) => updateSellerPassword(seller.seller_id, hash),
+    };
+  }
+  if (admin) {
+    return {
+      key: `admin:${admin.admin_id}`,
+      email: admin.email,
+      updatePassword: (hash) => updateAdminPassword(admin.admin_id, hash),
+    };
+  }
+  return null;
+}
+
+// Step 1: email a one-time code to the account's address.
+export async function forgotPassword(req, res) {
+  const { contact } = req.body ?? {};
+  if (typeof contact !== "string" || !contact.trim()) {
+    return res.status(400).json({ message: "Contact is required." });
+  }
+  if (!canSendResetCode()) {
+    console.error("Password reset is unavailable: SMTP is not configured.");
     return res
-      .status(400)
-      .json({ message: "Contact and new password are required." });
+      .status(503)
+      .json({ message: "Password reset is currently unavailable." });
   }
 
   try {
-    const { customer, seller, admin } = await findUserByContact(contact);
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-    if (customer && customer.details.status) {
-      await updateCustomerPassword(customer.customer_id, hashedPassword);
-      return res.json({ message: "Customer password reset successfully." });
+    const account = await findResetAccount(contact.trim());
+    const code = account && issueCode(account.key);
+    if (code) {
+      // Not awaited, so response time does not reveal whether the account exists.
+      sendResetCode(account.email, code).catch((error) =>
+        console.error("Failed to send reset code:", error.message)
+      );
     }
 
-    if (seller && seller.details.status) {
-      await updateSellerPassword(seller.seller_id, hashedPassword);
-      return res.json({ message: "Seller password reset successfully." });
-    }
-
-    if (admin) {
-      await updateAdminPassword(admin.admin_id, hashedPassword);
-      return res.json({ message: "Admin password reset successfully." });
-    }
-
-    return res.status(404).json({ message: "Account not found or inactive." });
+    // Same answer whether or not the account exists.
+    return res.json({
+      message: "If the account exists, a reset code has been sent to its email.",
+    });
   } catch (error) {
-    console.error("Reset password error:", error);
+    console.error("Forgot password error:", error);
     return res.status(500).json({ message: "Server error." });
   }
 }
 
-export async function checkContact(req, res) {
-  const { contact } = req.body;
-  if (!contact) return res.status(400).json({ message: "Contact is required." });
+// Step 2: set the new password, only with a valid code.
+export async function resetPassword(req, res) {
+  const { contact, code, newPassword } = req.body ?? {};
+
+  if (
+    [contact, code, newPassword].some((v) => typeof v !== "string" || !v.trim())
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Contact, code and new password are required." });
+  }
 
   try {
-    const { customer, seller, admin } = await findUserByContact(contact);
-    const exists = (customer && customer.details.status) || (seller && seller.details.status) || !!admin;
-    res.json({ exists });
+    const account = await findResetAccount(contact.trim());
+    if (!account || !consumeCode(account.key, code.trim())) {
+      return res.status(400).json({ message: "Invalid or expired code." });
+    }
+
+    await account.updatePassword(await bcrypt.hash(newPassword, 10));
+    return res.json({ message: "Password reset successfully." });
   } catch (error) {
-    console.error("Check contact error:", error);
-    res.status(500).json({ message: "Server error." });
+    console.error("Reset password error:", error);
+    return res.status(500).json({ message: "Server error." });
   }
 }
 

@@ -201,6 +201,14 @@ PORT=3002
 BASE_API_URL=/api/v1
 
 JWT_SECRET=your_secret
+
+# Used to email password reset codes. Without SMTP_HOST, codes are printed in
+# the server console (disabled when NODE_ENV=production).
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
 ```
 
 2. Use the Provided Template

@@ -9,6 +9,7 @@ import {
 } from "../controllers/customerController.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorizeRoles } from "../middlewares/authorizeRoles.js";
+import { authorizeSelf } from "../middlewares/authorizeSelf.js";
 
 const customerRouter = express.Router();
 customerRouter.use(authenticate);
@@ -23,12 +24,13 @@ customerRouter
   .get(authorizeRoles("admin"), getAllCustomersController);
 customerRouter
   .route("/:customerId/status")
-  .patch(authorizeRoles("customer", "admin"), changeCustomerStatusController);
+  .patch(authorizeRoles("customer", "admin"), authorizeSelf("customerId"), changeCustomerStatusController);
 customerRouter
   .route("/:customerId")
-  .get(getACustomerController)
+  .get(authorizeRoles("customer", "admin"), authorizeSelf("customerId"), getACustomerController)
   .put(
     authorizeRoles("customer", "admin"),
+    authorizeSelf("customerId"),
     uploadCustomer.fields([{ name: "profile_picture", maxCount: 1 }]),
     updateCustomerInfoController
   );

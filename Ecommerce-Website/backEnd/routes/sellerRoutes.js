@@ -9,6 +9,7 @@ import {
 } from "../controllers/sellerController.js";
 import { authorizeRoles } from "../middlewares/authorizeRoles.js";
 import { authenticate } from "../middlewares/authenticate.js";
+import { authorizeSelf } from "../middlewares/authorizeSelf.js";
 
 const sellerRouter = express.Router();
 
@@ -23,6 +24,7 @@ sellerRouter
   .put(
     authenticate,
     authorizeRoles("admin", "seller"),
+    authorizeSelf("sellerId"),
     uploadSeller.fields([{ name: "profile_picture", maxCount: 1 }]),
     updateSellerInfoController
   );

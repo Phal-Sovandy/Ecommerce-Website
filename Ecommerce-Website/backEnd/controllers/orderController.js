@@ -2,7 +2,9 @@ import models from "../models/index.js";
 
 // Add product to cart
 export async function addToCart(req, res) {
-  const { customer_id, asin, quantity = 1, option } = req.body;
+  // The cart owner always comes from the token, never from the request body.
+  const customer_id = req.user.id;
+  const { asin, quantity = 1, option } = req.body;
   
   console.log(`[${new Date().toISOString()}] --- REQUEST_METHOD: POST - PATH: /orders/cart/add`);
   console.log(`[${new Date().toISOString()}] Customer ${customer_id} is adding product ${asin} to cart`);
@@ -156,10 +158,11 @@ export async function getCart(req, res) {
 
 // Remove item from cart
 export async function removeFromCart(req, res) {
-  const { customer_id, asin } = req.body;
+  const customer_id = req.user.id;
+  const { asin } = req.body;
   
-  if (!customer_id || !asin) {
-    return res.status(400).json({ error: "customer_id and asin are required" });
+  if (!asin) {
+    return res.status(400).json({ error: "asin is required" });
   }
   
   console.log(`[${new Date().toISOString()}] --- REQUEST_METHOD: DELETE - PATH: /orders/cart/remove (${asin})`);
@@ -211,15 +214,7 @@ export async function removeFromCart(req, res) {
 
 // Clear cart
 export async function clearCart(req, res) {
-  const { customer_id } = req.body;
-    
-  if (!customer_id) {
-    console.error(`[${new Date().toISOString()}] Missing customer_id in clearCart request`);
-    return res.status(400).json({ 
-      success: false,
-      error: "customer_id is required"
-    });
-  }
+  const customer_id = req.user.id;
     
   console.log(`[${new Date().toISOString()}] --- REQUEST_METHOD: DELETE - PATH: /orders/cart/clear (customer: ${customer_id})`);
     

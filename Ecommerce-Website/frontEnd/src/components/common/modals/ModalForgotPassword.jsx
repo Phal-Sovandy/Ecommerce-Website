@@ -7,19 +7,16 @@ import {
   faEyeSlash,
   faEye,
 } from "@fortawesome/free-solid-svg-icons";
-import { checkContactExists, resetPassword } from "../../../api/authApi";
+import { requestPasswordReset, resetPassword } from "../../../api/authApi";
 import { Quantum } from "ldrs/react";
 import "ldrs/react/Quantum.css";
 import "../../../styles/customer/component-styles/modals/ModalForgotPassword.css";
 
 const ModalForgotPassword = () => {
-  const VERIFY_CODE = "123210"; // Future Implementation
-
   const [step, setStep] = useState("forgot");
   const [contact, setContact] = useState("");
   const [contactError, setContactError] = useState("");
   const [sixDigitCode, setSixDigitCode] = useState("");
-  const [codeError, setCodeError] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -31,14 +28,8 @@ const ModalForgotPassword = () => {
   const { openLoginModal } = useUserAuthModal();
 
   const handleSixDigitCodeChange = (e) => {
-    const val = e.target.value;
-    setSixDigitCode(val);
-
-    if (val.length === 6 && val !== VERIFY_CODE) {
-      setCodeError("Verification code is incorrect.");
-    } else {
-      setCodeError("");
-    }
+    setSixDigitCode(e.target.value.replace(/\D/g, ""));
+    setErrorMsg("");
   };
 
   useEffect(() => {
@@ -54,21 +45,18 @@ const ModalForgotPassword = () => {
     setContactError("");
     setErrorMsg("");
     setSuccessMsg("");
-    setCodeError("");
     setSixDigitCode("");
     setPasswordError("");
     setNewPassword("");
     setConfirmPassword("");
 
     try {
-      const exists = await checkContactExists(contact.trim());
-      if (exists) {
-        setStep("reset");
-      } else {
-        setContactError("Contact not found. Please check and try again.");
-      }
-    } catch {
-      setContactError("Server error. Please try again later.");
+      await requestPasswordReset(contact.trim());
+      setStep("reset");
+    } catch (error) {
+      setContactError(
+        error.response?.data?.message || "Server error. Please try again later."
+      );
     }
   };
 
@@ -77,12 +65,12 @@ const ModalForgotPassword = () => {
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (codeError || passwordError) return;
+    if (passwordError) return;
 
     setIsLoading(true);
 
     try {
-      const res = await resetPassword(contact, newPassword);
+      const res = await resetPassword(contact.trim(), sixDigitCode, newPassword);
       setSuccessMsg(res.message || "Password reset successfully!");
       setTimeout(() => openLoginModal(), 2000);
     } catch (error) {
@@ -126,7 +114,7 @@ const ModalForgotPassword = () => {
             <h2>Enter the following</h2>
           </div>
           <form onSubmit={handleResetPassword}>
-            <p>We've sent a code to your contact method. Please enter it.</p>
+            <p>If the account exists, we've sent a code to its email. Please enter it.</p>
 
             <div className="input-wrapper">
               <input
@@ -139,9 +127,8 @@ const ModalForgotPassword = () => {
               />
               <FontAwesomeIcon icon={faBell} />
             </div>
-            {codeError && <p className="error-messages">{codeError}</p>}
 
-            {sixDigitCode === VERIFY_CODE && (
+            {sixDigitCode.length === 6 && (
               <>
                 <div className="input-wrapper">
                   <input
@@ -192,7 +179,7 @@ const ModalForgotPassword = () => {
                 type="submit"
                 disabled={
                   isLoading ||
-                  codeError !== "" ||
+                  sixDigitCode.length !== 6 ||
                   passwordError !== "" ||
                   !newPassword ||
                   newPassword !== confirmPassword
@@ -212,7 +199,6 @@ const ModalForgotPassword = () => {
                   setConfirmPassword("");
                   setErrorMsg("");
                   setSuccessMsg("");
-                  setCodeError("");
                   setPasswordError("");
                   setStep("forgot");
                 }}

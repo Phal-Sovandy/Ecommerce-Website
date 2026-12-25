@@ -36,7 +36,8 @@ export async function getReviewsByProduct(req, res) {
 
 // Add a new customer review
 export async function addReview(req, res) {
-  const reviewData = req.body;
+  const { asin, rating, comment } = req.body;
+  const reviewData = { asin, rating, comment, customer_id: req.user.id };
   try {
     const newReview = await reviewQuery.addCustomerReview(reviewData);
     res.status(201).json(newReview);
@@ -65,7 +66,8 @@ export async function deleteReview(req, res) {
 // Update/edit a customer review
 export async function updateReview(req, res) {
   const { review_id } = req.params;
-  const updatedData = req.body;
+  const { rating, comment } = req.body;
+  const updatedData = { rating, comment };
   try {
     const updatedCount = await reviewQuery.updateCustomerReview(review_id, updatedData);
     if (updatedCount) {

@@ -15,22 +15,17 @@ export async function signupUser(userData) {
   return response.data.message;
 }
 
-export async function resetPassword(contact, newPassword) {
+export async function requestPasswordReset(contact) {
+  const response = await axios.post("/auth/forgot-password", { contact });
+  return response.data;
+}
+
+export async function resetPassword(contact, code, newPassword) {
   try {
-    const response = await axios.post("/auth/reset-password", { contact, newPassword });
+    const response = await axios.post("/auth/reset-password", { contact, code, newPassword });
     return response.data;
   } catch (error) {
     console.error("Reset password error:", error.response?.data?.message);
-    throw error;
-  }
-}
-
-export async function checkContactExists(contact) {
-  try {
-    const response = await axios.post("/auth/check-contact", { contact });
-    return response.data.exists;
-  } catch (error) {
-    console.error("Check contact error:", error.response?.data?.message);
     throw error;
   }
 }
