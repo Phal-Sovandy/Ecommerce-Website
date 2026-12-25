@@ -1,4 +1,4 @@
-![E-commerce App Cover](Ecommerce-Website/frontEnd/src/assets/githubRepoCover.png)
+![E-commerce App Cover](frontEnd/src/assets/githubRepoCover.png)
 
 # Full-Stack E-commerce Web Application
 
@@ -87,7 +87,7 @@ This diagram outlines the following key operations:
 - Checkout with payment gateway integration
 - Token refresh and logout flow
 
-![core functionalities sequence diagram](Ecommerce-Website/frontEnd/src/assets/core-functionalities-sequence-diagram.png)
+![core functionalities sequence diagram](frontEnd/src/assets/core-functionalities-sequence-diagram.png)
 
 ---
 
@@ -271,7 +271,6 @@ npm run dev
 Runs the frontend, backend and database together. Requires Docker with Docker Compose.
 
 ```bash
-cd Ecommerce-Website
 cp .env.sample .env   # then set POSTGRES_PASSWORD and JWT_SECRET
 docker compose up --build -d
 docker compose run --rm seed   # optional: add demo products
