@@ -2,8 +2,14 @@ import React, { useState, useEffect, useRef } from "react";
 import { editSellerProfileInfo } from "../../api/admin/sellersPage.js"; // For seller (default)
 import DatePicker from "react-datepicker";
 import Select from "react-select";
-import { getData } from "country-list";
 import "react-datepicker/dist/react-datepicker.css";
+import "../../styles/customer/component-styles/modals/ModalEditProfileInfo.css";
+import {
+  countries,
+  findCountry,
+  formatDateOnly,
+  parseDateOnly,
+} from "../../utils/profile.js";
 import ModalInfo from "../common/modals/ModalInfo.jsx";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -32,22 +38,17 @@ const EditModal = ({
   type = "seller",
   onSubmitProfileInfo,
 }) => {
-  const countries = getData().map((country) => ({
-    value: country.code,
-    label: country.name,
-  }));
-
   const [form, setForm] = useState({
     ...info,
-    country: countries.find((c) => c.label === info?.country) || null,
-    birth_date: info?.birth_date ? new Date(info.birth_date) : null,
+    country: findCountry(info?.country),
+    birth_date: parseDateOnly(info?.birth_date),
   });
 
   useEffect(() => {
     setForm({
       ...info,
-      country: countries.find((c) => c.label === info?.country) || null,
-      birth_date: info?.birth_date ? new Date(info.birth_date) : null,
+      country: findCountry(info?.country),
+      birth_date: parseDateOnly(info?.birth_date),
     });
   }, [info]);
 
@@ -142,10 +143,9 @@ const EditModal = ({
 
     if (type === "customer") {
       formData.append("gender", form.gender || "");
-      formData.append(
-        "birth_date",
-        form.birth_date ? form.birth_date.toISOString().split("T")[0] : ""
-      );
+      if (form.birth_date) {
+        formData.append("birth_date", formatDateOnly(form.birth_date));
+      }
     }
 
     if (profileInputFile) {

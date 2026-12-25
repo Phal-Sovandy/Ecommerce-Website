@@ -1,59 +1,32 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
 import { jwtDecode } from "jwt-decode";
 
 const AuthContext = createContext();
 
-export function AuthProvider({ children }) {
-  const [auth, setAuth] = useState({
-    isLoggedIn: false,
-    role: null,
-    id: null,
-    token: null,
-  });
+const LOGGED_OUT = { isLoggedIn: false, role: null, id: null, token: null };
 
-  // Debug function to log auth state changes
-  const logAuthState = (message, token = null) => {
-    console.log(`[AuthContext] ${message}`, {
-      hasToken: !!token,
-      token: token ? `${token.substring(0, 10)}...` : 'none',
-      currentAuthState: { ...auth }
-    });
-  };
+// Reads the saved login, clearing it if it is invalid or expired.
+function readStoredAuth() {
+  const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+  if (!token) return LOGGED_OUT;
 
-  useEffect(() => {
-    const token = localStorage.getItem("token") || sessionStorage.getItem("token");
-    logAuthState('Checking initial auth state', token);
-
-    if (token) {
-      try {
-        console.log('[AuthContext] Decoding token...');
-        const decoded = jwtDecode(token);
-        console.log('[AuthContext] Decoded token:', decoded);
-
-        if (decoded.exp * 1000 < Date.now()) {
-          console.log('[AuthContext] Token expired');
-          localStorage.removeItem("token");
-          sessionStorage.removeItem("token");
-          setAuth({ isLoggedIn: false, role: null, id: null, token: null });
-          return;
-        }
-
-        console.log('[AuthContext] Setting auth state from token');
-        setAuth({
-          isLoggedIn: true,
-          role: decoded.role,
-          id: decoded.id,
-          token,
-        });
-      } catch (err) {
-        console.error("[AuthContext] Invalid token:", err);
-        localStorage.removeItem("token");
-        sessionStorage.removeItem("token");
-      }
-    } else {
-      console.log('[AuthContext] No token found in storage');
+  try {
+    const decoded = jwtDecode(token);
+    if (decoded.exp * 1000 >= Date.now()) {
+      return { isLoggedIn: true, role: decoded.role, id: decoded.id, token };
     }
-  }, []);
+  } catch (err) {
+    console.error("[AuthContext] Invalid token:", err);
+  }
+  localStorage.removeItem("token");
+  sessionStorage.removeItem("token");
+  return LOGGED_OUT;
+}
+
+export function AuthProvider({ children }) {
+  // Read before the first render, so that refreshing a protected page does not
+  // redirect a logged-in user.
+  const [auth, setAuth] = useState(readStoredAuth);
 
   const login = (token, rememberMe = false) => {
     try {

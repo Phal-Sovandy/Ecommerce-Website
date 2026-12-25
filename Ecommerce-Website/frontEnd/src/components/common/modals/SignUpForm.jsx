@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import DatePicker from "react-datepicker";
 import Select from "react-select";
 import { getData } from "country-list";
+import { formatDateOnly } from "../../../utils/profile";
 import { Quantum } from "ldrs/react";
 import "ldrs/react/Quantum.css";
 import "react-datepicker/dist/react-datepicker.css";
@@ -157,7 +158,7 @@ const SignUpForm = () => {
           form.gender.slice(1).toLowerCase()
         : "",
       birthDate: form.birthDate
-        ? form.birthDate.toISOString().split("T")[0]
+        ? formatDateOnly(form.birthDate)
         : null,
       country: form.country?.value || null,
       state: form.state.trim(),
