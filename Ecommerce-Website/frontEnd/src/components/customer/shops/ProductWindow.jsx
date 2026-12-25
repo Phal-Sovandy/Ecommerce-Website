@@ -381,15 +381,21 @@ function ProductWindow({ product, setShowState, showEdit = () => {} }) {
 
               {/* //NOTE: Only the customer who have bought this product can give the review, so modify it*/}
               {role === "customer" && (
-                <form className="add-comment">
+                // Not a <form>: it sits inside the add-to-cart form, so
+                // submitting it would also add the product to the cart.
+                // TODO: send the comment to the reviews API.
+                <div className="add-comment">
                   <input
                     type="text"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
                     placeholder="What's your thought about this product?"
                   />
-                  <button className="post-comment" type="submit">
+                  <button className="post-comment" type="button">
                     <FontAwesomeIcon icon={faPaperPlane} />
                   </button>
-                </form>
+                </div>
               )}
             </div>
           </div>
