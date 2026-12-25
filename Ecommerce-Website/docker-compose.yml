@@ -1,0 +1,74 @@
+services:
+  frontend:
+    build: ./frontEnd
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Not published to the host: nginx in the frontend forwards /api and /uploads.
+  backend:
+    build: ./backEnd
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      BASE_API_URL: /api/v1
+      # Empty: uploaded image URLs are stored relative to the site
+      PUBLIC_URL: ""
+      DATABASE_NAME: ecommercewebsite
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - uploads:/app/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Also fails while the database tables are missing
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/api/v1/departments').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ecommercewebsite
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommercewebsite"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Demo products. Only runs on request: docker compose run --rm seed
+  seed:
+    image: postgres:17-alpine
+    profiles: ["seed"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./database/init.sql:/seed/init.sql:ro
+    command: ["psql", "-h", "db", "-U", "postgres", "-d", "ecommercewebsite", "-v", "ON_ERROR_STOP=1", "-f", "/seed/init.sql"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  uploads:

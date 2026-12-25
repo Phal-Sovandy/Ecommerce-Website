@@ -24,13 +24,15 @@ import authRouter from "./routes/authRoutes.js";
 dotenv.config();
 const { BASE_API_URL, PORT } = process.env;
 
-initDatabase(); 
+// Finish creating the tables before accepting requests
+await initDatabase();
 
 const app = express();
 
 // Configure CORS with credentials support
 app.use(cors({
-  origin: 'http://localhost:5173', // Your frontend URL
+  // Comma-separated list of frontend URLs
+  origin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').map((url) => url.trim()),
   credentials: true,
   allowedHeaders: ['Content-Type', 'Authorization']
 }));

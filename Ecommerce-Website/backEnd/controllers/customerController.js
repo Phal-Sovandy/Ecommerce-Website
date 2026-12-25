@@ -1,3 +1,4 @@
+import { uploadUrl } from "../config/publicUrl.js";
 import {
   alterCustomerInfo,
   queryAllCustomers,
@@ -50,7 +51,7 @@ export async function updateCustomerInfoController(req, res) {
     const profileImage = req.files?.["profile_picture"]?.[0];
 
     if (profileImage) {
-      updatedData.profile_picture = `http://localhost:3002/uploads/customerProfiles/${profileImage.filename}`;
+      updatedData.profile_picture = uploadUrl("customerProfiles", profileImage.filename);
     }
 
     const updatedCustomer = await alterCustomerInfo(customerId, updatedData);

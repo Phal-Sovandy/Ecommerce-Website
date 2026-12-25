@@ -204,7 +204,7 @@ const SignUpForm = () => {
   return (
     <div className="inner">
       <div className="image-holder">
-        <video src="../../public/signUp.mov" loop muted autoPlay />
+        <video src="/signUp.mov" loop muted autoPlay />
       </div>
       <form onSubmit={handleSubmit}>
         <h3>SignUp Form</h3>
