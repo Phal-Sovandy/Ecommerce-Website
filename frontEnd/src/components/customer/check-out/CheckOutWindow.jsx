@@ -1,145 +1,129 @@
-import { useState } from "react";
-import { useCart } from "../../../context/CartContext.jsx";
-
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { addDays } from "date-fns";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 
-import abaQr from "../../../assets/paymentMethods/khqr_for_check_out.jpg";
-import masterVisa from "../../../assets/paymentMethods/visa_master.png";
-import payPal from "../../../assets/paymentMethods/paypal.png";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { useCart } from "../../../context/CartContext.jsx";
+import { getACustomerInfo } from "../../../api/admin/customersPage";
+import { getDeliveryOptions, placeOrder } from "../../../api/ordersApi";
+import { countryName } from "../../../utils/profile";
 
 import "../../../styles/customer/component-styles/check-out/CheckOutWindow.css";
 
+// Same rate as the backend, which rejects the order if the totals differ
+const TAX_RATE = 0.05;
+
+// Online payments need a payment provider before they can be offered
+const PAYMENTS = [
+  { method: "Cash on Delivery", available: true },
+  { method: "ABA KHQR", available: false },
+  { method: "Master / Visa Card", available: false },
+  { method: "Paypal", available: false },
+];
+
+const toCents = (amount) => Math.round(Number(amount) * 100);
+const money = (cents) => `$${(cents / 100).toFixed(2)}`;
+
 function CheckOutWindow() {
-  const [selectedDelivery, setSelectedDelivery] = useState(null);
-  const [selectedPayment, setSelectedPayment] = useState(null);
-  const { cart } = useCart();
+  const navigate = useNavigate();
+  const { id } = useAuth();
+  const { cart, isLoading, refreshCart } = useCart();
 
-  const DAY_TO_MIL = 86400000;
-  {
-    /*20 * 24 * 60 * 60 * 1000)*/
-  }
-  const DISCOUNT = 0.0;
-  const TAX_RATE = 0.05;
+  const [deliveries, setDeliveries] = useState([]);
+  const [deliveryId, setDeliveryId] = useState(null);
+  const [payment, setPayment] = useState(PAYMENTS[0].method);
+  const [contact, setContact] = useState({ email: "", phone: "", address: "" });
+  const [isPlacing, setIsPlacing] = useState(false);
 
-  let today = new Date();
-
-  let free_day = new Date(today.getTime() + 20 * DAY_TO_MIL);
-  let free_day_off = new Date(free_day.getTime() + 3 * DAY_TO_MIL);
-
-  let standard_day = new Date(today.getTime() + 12 * DAY_TO_MIL);
-  let standard_day_off = new Date(free_day.getTime() + 3 * DAY_TO_MIL);
-
-  let one_week_day = new Date(today.getTime() + 7 * DAY_TO_MIL);
-  let one_week_day_off = new Date(free_day.getTime() + 2 * DAY_TO_MIL);
-
-  let one_day = new Date(today.getTime() + DAY_TO_MIL);
-
-  const deliveries = [
-    {
-      name: "Free Delivery",
-      description1: "Duration: 20-23 days",
-      description2: `${free_day.toDateString()} - ${free_day_off.toDateString()}`,
-      price: "FREE",
-    },
-    {
-      name: "Standard Delivery",
-      description1: "Duration: 12-15 days",
-      description2: `${standard_day.toDateString()} - ${standard_day_off.toDateString()}`,
-      price: 349,
-    },
-    {
-      name: "One-Week Delivery",
-      description1: "Duration: 5-7 days",
-      description2: `${one_week_day.toDateString()} - ${one_week_day_off.toDateString()}`,
-      price: 699,
-    },
-    {
-      name: "One-Day Delivery",
-      description1: "Duration: ~ 24 hours",
-      description2: `~ ${one_day.toDateString()}`,
-      price: 1599,
-    },
-    {
-      name: "Nominated Day Delivery",
-      description1: "Duration: To be selected",
-      description2: "Carrier may contact on phone number: (+855) 123-456-789",
-      price: "To be selected",
-    },
-  ];
-
-  const payments = [
-    { method: "ABA KHQR", img: abaQr, id: "pay-method1" },
-    { method: "Master / Visa Card", img: masterVisa, id: "pay-method2" },
-    { method: "Paypal", img: payPal, id: "pay-method3" },
-  ];
-
-  const toggledelivery = (deliveryName) => {
-    setSelectedDelivery(
-      deliveryName === selectedDelivery ? null : deliveryName
-    );
-  };
-
-  const togglePayment = (paymentId, img) => {
-    setSelectedPayment(selectedPayment === paymentId ? null : img);
-  };
-
-  function calculateCartPrice() {
-    return cart.reduce((acc, cur) => acc + cur.priceCents * cur.quantity, 0);
-  }
-
-  function handleDeliveryPrice() {
-    let seleced = deliveries.find(
-      (delivery) => delivery.name === selectedDelivery
-    );
-    if (seleced) {
-      return isNaN(seleced.price) ? seleced.price : seleced.price;
-    }
-  }
-
-  function calculateTax() {
-    return isNaN(handleDeliveryPrice())
-      ? calculateCartPrice() * TAX_RATE
-      : (calculateCartPrice() + handleDeliveryPrice()) * TAX_RATE;
-  }
-
-  function calculateTotal() {
-    if (isNaN(handleDeliveryPrice())) {
-      return calculateCartPrice() + calculateTax() - DISCOUNT;
-    } else {
-      return (
-        calculateCartPrice() + handleDeliveryPrice() + calculateTax() - DISCOUNT
+  useEffect(() => {
+    getDeliveryOptions()
+      .then(setDeliveries)
+      .catch((error) =>
+        console.error("Failed to load delivery options:", error)
       );
+  }, []);
+
+  // Start with the details from the customer's profile
+  useEffect(() => {
+    if (!id) return;
+    getACustomerInfo(id)
+      .then((info) =>
+        setContact({
+          email: info.email || "",
+          phone: info.phone || "",
+          address: [
+            info.address_line1,
+            info.address_line2,
+            info.city,
+            info.state,
+            info.zipcode,
+            countryName(info.country),
+          ]
+            .filter(Boolean)
+            .join(", "),
+        })
+      )
+      .catch((error) => console.error("Failed to load profile:", error));
+  }, [id]);
+
+  const delivery = deliveries.find((d) => d.delivery_id === deliveryId);
+  const itemsTotal = cart.reduce(
+    (sum, item) => sum + toCents(item.priceCents) * item.quantity,
+    0
+  );
+  const deliveryPrice = delivery ? toCents(delivery.price) : 0;
+  const tax = Math.round((itemsTotal + deliveryPrice) * TAX_RATE);
+  const total = itemsTotal + deliveryPrice + tax;
+
+  const changeContact = (event) =>
+    setContact((prev) => ({ ...prev, [event.target.name]: event.target.value }));
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (cart.length === 0) {
+      window.alert("Cart is empty. Please add some products");
+      return;
     }
-  }
+    if (!delivery) {
+      window.alert("Please select a delivery option");
+      return;
+    }
+
+    setIsPlacing(true);
+    try {
+      const result = await placeOrder({
+        ...contact,
+        delivery_id: delivery.delivery_id,
+        payment_method: payment,
+        expected_total: total / 100,
+      });
+      await refreshCart();
+      window.alert(
+        `Order placed! You will pay ${money(toCents(result.total))} on delivery.`
+      );
+      navigate("/profile");
+    } catch (error) {
+      window.alert(
+        error.response?.data?.message ||
+          "The order could not be placed. Please try again."
+      );
+      // Prices or items may have changed
+      await refreshCart();
+    } finally {
+      setIsPlacing(false);
+    }
+  };
+
   return (
     <div id="check-out-form">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!selectedDelivery || !selectedPayment) {
-            window.alert(
-              "Please Select a valid Delivery and/or Payment Method"
-            );
-            return false;
-          }
-          if (cart.length <= 0) {
-            window.alert("Cart is empty. Please add some products");
-            return false;
-          }
-          window.alert("Orders Received!");
-        }}
-        onReset={() => {
-          togglePayment("", "");
-          toggledelivery("", "");
-        }}
-      >
+      <form onSubmit={handleSubmit}>
         <div id="check-out-form-inner">
-          {/* HEADER */}
           <div id="head">
             <h2>Check Out</h2>
           </div>
-          {/*Total Section*/}
+
           <div id="total-section">
             <h4>Order Summary</h4>
             <div>
@@ -147,156 +131,143 @@ function CheckOutWindow() {
                 <tbody>
                   <tr>
                     <th className="title">Items:</th>
-                    <th>${calculateCartPrice()}</th>
+                    <th>{money(itemsTotal)}</th>
                   </tr>
                   <tr>
                     <th className="title">Delivery:</th>
-                    <th>
-                      {isNaN(handleDeliveryPrice())
-                        ? handleDeliveryPrice()
-                        : `$${handleDeliveryPrice()}`}
-                    </th>
-                  </tr>
-                  <tr>
-                    <th className="title">Discount:</th>
-                    <th>$0.00</th>
+                    <th>{delivery ? money(deliveryPrice) : "Not selected"}</th>
                   </tr>
                   <tr>
                     <th className="title">Tax({TAX_RATE * 100}%):</th>
-                    <th>${calculateTax()}</th>
+                    <th>{money(tax)}</th>
                   </tr>
                 </tbody>
                 <tfoot>
                   <tr id="total-final-price">
                     <th className="title">Total:</th>
-                    <th>${calculateTotal()}</th>
+                    <th>{money(total)}</th>
                   </tr>
                 </tfoot>
               </table>
             </div>
           </div>
-          {/* delivery SELECTION */}
+
           <div id="delivery-selection">
             <h4>Pick your delivery</h4>
             <div id="delivery-card-checkout-container">
-              {deliveries.map((delivery, index) => (
+              {deliveries.map((option) => (
                 <div
-                  key={index}
+                  key={option.delivery_id}
                   className={`delivery-card-checkout ${
-                    selectedDelivery === delivery.name
-                      ? "selected-delivery"
-                      : ""
+                    option.delivery_id === deliveryId ? "selected-delivery" : ""
                   }`}
-                  onClick={() => toggledelivery(delivery.name)}
+                  onClick={() => setDeliveryId(option.delivery_id)}
                 >
                   <div className="check-upper">
-                    <h4 id="delivery-name">{delivery.name}</h4>
-                    <p>
-                      <strong>{delivery.description1}</strong>
-                    </p>
-                    <p>Get item by:</p>
-                    <p>{delivery.description2}</p>
+                    <h4 id="delivery-name">{option.option_name}</h4>
+                    {option.delivery_days != null && (
+                      <>
+                        <p>
+                          <strong>
+                            Duration: about {option.delivery_days} day(s)
+                          </strong>
+                        </p>
+                        <p>Get item around:</p>
+                        <p>
+                          {addDays(
+                            new Date(),
+                            option.delivery_days
+                          ).toDateString()}
+                        </p>
+                      </>
+                    )}
                   </div>
                   <div className="price-check">
                     <h4>
-                      {isNaN(delivery.price)
-                        ? delivery.price
-                        : `$${delivery.price}`}
+                      {Number(option.price) === 0
+                        ? "FREE"
+                        : money(toCents(option.price))}
                     </h4>
-                    <FontAwesomeIcon
-                      icon={faCircleCheck}
-                      size="lg"
-                    ></FontAwesomeIcon>
+                    <FontAwesomeIcon icon={faCircleCheck} size="lg" />
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* EMAIL, PHONE & PAYMENT METHOD */}
           <div id="info">
             <div id="info-left">
               <div id="mid">
                 <h4>What is your email?</h4>
                 <input
                   type="email"
+                  name="email"
                   placeholder="someone@example.com"
+                  value={contact.email}
+                  onChange={changeContact}
+                  maxLength={255}
                   required
                 />
-                <p>
-                  Already have an account?{" "}
-                  <a
-                    href="https://myaccount.google.com/?utm_source=sign_in_no_continue&pli=1"
-                    target="_blank"
-                  >
-                    Sign in here.
-                  </a>
-                </p>
               </div>
 
               <div id="mid-2">
                 <h4>What is your Phone Number?</h4>
                 <input
                   type="tel"
-                  placeholder="123-45-567"
-                  pattern="[0-9]{3}-[0-9]{2}-[0-9]{3}"
+                  name="phone"
+                  placeholder="012345678"
+                  pattern="0[0-9]{8,9}"
+                  title="9 or 10 digits, starting with 0"
+                  value={contact.phone}
+                  onChange={changeContact}
                   required
                 />
                 <p>When the item(s) arrived, we will be calling you.</p>
               </div>
 
-              {/* PAYMENT METHOD */}
-              <div id="bottom">
-                <div id="payment-method">
-                  <h4>Payment Method</h4>
-                  <div id="payment-card-container">
-                    {payments.map((pay, index) => (
-                      <div
-                        key={index}
-                        className={`payment-card ${pay.id} ${
-                          selectedPayment === pay.img ? "is-toggled" : ""
-                        }`}
-                        onClick={() => togglePayment(pay.id, pay.img)}
-                      >
-                        <div></div>
-                        <p>{pay.method}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* CARD INFO */}
-                {selectedPayment === masterVisa ||
-                selectedPayment === payPal ? (
-                  <div id="card-info">
-                    <h4>Card Info</h4>
-                    <div id="card-info-input">
-                      <input
-                        type="text"
-                        placeholder="Card Number ( MM / YY / CVC )"
-                        required
-                      />
-                      <input type="text" placeholder="Name on card" required />
-                    </div>
-                  </div>
-                ) : (
-                  ""
-                )}
+              <div>
+                <h4>Where should we deliver?</h4>
+                <textarea
+                  name="address"
+                  rows={3}
+                  maxLength={500}
+                  placeholder="House, street, city, country"
+                  value={contact.address}
+                  onChange={changeContact}
+                  required
+                />
               </div>
-            </div>
 
-            {/* DISPLAY PAYMENT IMAGE */}
-            <div id="info-right">
-              {selectedPayment && (
-                <img src={selectedPayment} alt="Payment Method" />
-              )}
+              <div id="payment-method">
+                <h4>Payment Method</h4>
+                <div id="payment-card-container">
+                  {PAYMENTS.map(({ method, available }) => (
+                    <div
+                      key={method}
+                      className={`payment-card ${
+                        payment === method ? "is-toggled" : ""
+                      } ${available ? "" : "coming-soon"}`}
+                      onClick={() => available && setPayment(method)}
+                    >
+                      <div></div>
+                      <p>
+                        {method}
+                        {!available && " (coming soon)"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* BUTTONS */}
           <div id="btn">
-            <button type="reset">Reset</button>
-            <button type="submit">Check Out</button>
+            <button
+              type="submit"
+              disabled={isPlacing || isLoading || cart.length === 0}
+            >
+              {isPlacing ? "Placing Order..." : "Place Order"}
+            </button>
           </div>
         </div>
       </form>

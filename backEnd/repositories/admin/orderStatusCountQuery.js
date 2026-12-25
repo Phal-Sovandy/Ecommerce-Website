@@ -1,3 +1,4 @@
+import { PLACED_ORDER } from "../../utils/orderFilters.js";
 import models from "../../models/index.js";
 import { Sequelize, Op } from "sequelize";
 import getDateWhereClause from "../../utils/generateDateWhereClause.js";
@@ -11,7 +12,7 @@ export default async function queryOrderStatusCount(timeFilter = "allTime") {
         "status",
         [Sequelize.fn("COUNT", Sequelize.col("status")), "count"],
       ],
-      where: whereClause,
+      where: { ...whereClause, ...PLACED_ORDER },
       group: ["status"],
       order: [["status", "DESC"]],
       raw: true,

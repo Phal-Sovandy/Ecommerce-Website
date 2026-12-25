@@ -356,3 +356,13 @@
   text-align: center;
   color: grey;
 }
+
+.order-delivery-info {
+  background-color: white;
+  border-radius: 5px;
+  padding: 10px 15px;
+  margin-bottom: 10px;
+}
+.order-delivery-info p {
+  margin-block: 5px;
+}

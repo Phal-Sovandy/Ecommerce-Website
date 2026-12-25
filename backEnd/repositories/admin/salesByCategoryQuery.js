@@ -1,3 +1,4 @@
+import { PLACED_ORDER } from "../../utils/orderFilters.js";
 import models from "../../models/index.js";
 import { Sequelize, Op } from "sequelize";
 import getDateWhereClause from "../../utils/generateDateWhereClause.js";
@@ -12,7 +13,7 @@ export default async function querySalesByCategory(timeFilter = "allTime") {
           Sequelize.fn(
             "SUM",
             Sequelize.literal(
-              '"OrderedItem".quantity * "product->pricing"."final_price"'
+              '"OrderedItem".quantity * COALESCE("OrderedItem".unit_price, "product->pricing".final_price)'
             )
           ),
           "total_sold",
@@ -47,7 +48,7 @@ export default async function querySalesByCategory(timeFilter = "allTime") {
           model: models.Order,
           as: "Order",
           attributes: [],
-          where: orderWhereClause,
+          where: { ...orderWhereClause, ...PLACED_ORDER },
           required: true 
         },
       ],

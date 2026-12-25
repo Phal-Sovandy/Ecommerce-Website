@@ -9,8 +9,15 @@ import {
 import ModalInfo from "../common/modals/ModalInfo";
 import { formatMoney } from "../../utils/profile";
 
-// onBuyAgain is optional; the button is only shown when it is given.
-function OrderHistory({ title, orders, onBuyAgain }) {
+// The backend accepts the same changes, see orderRules.js
+const NEXT_STATUSES = {
+  Processing: ["Shipping", "Cancelled"],
+  Shipping: ["Delivered", "Cancelled"],
+};
+
+// onBuyAgain and onStatusChange are optional; their controls are only shown
+// when they are given.
+function OrderHistory({ title, orders, onBuyAgain, onStatusChange }) {
   const [status, setStatus] = useState("all");
   const [sortBy, setSortBy] = useState("date");
   const [direction, setDirection] = useState("descending");
@@ -42,6 +49,7 @@ function OrderHistory({ title, orders, onBuyAgain }) {
               </h4>
               <select value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="all">All</option>
+                <option value="Processing">Processing</option>
                 <option value="Shipping">Shipping</option>
                 <option value="Delivered">Delivered</option>
                 <option value="Cancelled">Cancelled</option>
@@ -94,7 +102,22 @@ function OrderHistory({ title, orders, onBuyAgain }) {
                   <td>{order.order_id}</td>
                   <td>{format(parseISO(order.created_at), "dd.MM.yyyy HH:mm")}</td>
                   <td className={`status ${order.status.toLowerCase()}`}>
-                    {order.status}
+                    {onStatusChange && NEXT_STATUSES[order.status] ? (
+                      <select
+                        value={order.status}
+                        onChange={(e) => onStatusChange(order, e.target.value)}
+                      >
+                        {[order.status, ...NEXT_STATUSES[order.status]].map(
+                          (option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    ) : (
+                      order.status
+                    )}
                   </td>
                   <td>{formatMoney(order.total)}</td>
                   <td>{order.delivery_option}</td>
@@ -123,6 +146,25 @@ function OrderHistory({ title, orders, onBuyAgain }) {
         onClose={() => setOpenOrder(null)}
       >
         <div className="order-items-container">
+          {openOrder?.shipping_address && (
+            <div className="order-delivery-info">
+              <p>
+                <strong>Deliver to:</strong> {openOrder.shipping_address}
+              </p>
+              <p>
+                <strong>Contact:</strong> {openOrder.contact_phone},{" "}
+                {openOrder.contact_email}
+              </p>
+              <p>
+                <strong>Payment:</strong> {openOrder.payment_method}
+              </p>
+              <p>
+                <strong>Delivery fee:</strong>{" "}
+                {formatMoney(openOrder.delivery_price)} <strong>Tax:</strong>{" "}
+                {formatMoney(openOrder.tax)}
+              </p>
+            </div>
+          )}
           {openOrder?.items.map((item) => (
             <div className="order-item" key={item.asin}>
               <p>{item.asin}</p>

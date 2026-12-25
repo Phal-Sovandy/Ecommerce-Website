@@ -689,7 +689,29 @@ const Order = sequelize.define(
     created_at: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW
-    }
+    },
+    // Set at checkout. Empty for shopping carts and older orders.
+    placed_at: {
+      type: DataTypes.DATE,
+    },
+    payment_method: {
+      type: DataTypes.STRING(30),
+    },
+    delivery_price: {
+      type: DataTypes.DECIMAL(10, 2),
+    },
+    tax: {
+      type: DataTypes.DECIMAL(10, 2),
+    },
+    contact_email: {
+      type: DataTypes.STRING(255),
+    },
+    contact_phone: {
+      type: DataTypes.STRING(20),
+    },
+    shipping_address: {
+      type: DataTypes.TEXT,
+    },
   },
   {
     tableName: "orders",
@@ -724,6 +746,10 @@ const OrderedItem = sequelize.define(
       validate: {
         min: 1,
       },
+    },
+    // Price at checkout. Empty for shopping carts and older orders.
+    unit_price: {
+      type: DataTypes.DECIMAL(10, 2),
     },
   },
   {

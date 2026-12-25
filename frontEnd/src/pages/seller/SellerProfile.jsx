@@ -10,7 +10,7 @@ import {
   editSellerProfileInfo,
   getASellerInfo,
 } from "../../api/admin/sellersPage";
-import { getSellerOrders } from "../../api/ordersApi";
+import { changeOrderStatus, getSellerOrders } from "../../api/ordersApi";
 import { useAuth } from "../../context/AuthContext";
 import { DEFAULT_AVATAR, quantityBy } from "../../utils/profile";
 
@@ -32,7 +32,7 @@ function topCustomers(orders, limit = 10) {
 function SellerProfile() {
   const { id } = useAuth();
   const [showEdit, setShowEdit] = useState(false);
-  const { info, orders, status, refetchInfo } = useProfile(
+  const { info, orders, status, refetchInfo, refetchOrders } = useProfile(
     id,
     getASellerInfo,
     getSellerOrders
@@ -49,6 +49,20 @@ function SellerProfile() {
   }
 
   const customers = topCustomers(orders);
+
+  const handleStatusChange = async (order, newStatus) => {
+    if (!window.confirm(`Change order ${order.order_id} to ${newStatus}?`)) {
+      return;
+    }
+    try {
+      await changeOrderStatus(order.order_id, newStatus);
+    } catch (error) {
+      alert(error.response?.data?.message || "The order was not updated.");
+    }
+    refetchOrders().catch((error) =>
+      console.error("Failed to reload orders:", error)
+    );
+  };
 
   return (
     <div className="profile-container">
@@ -100,7 +114,11 @@ function SellerProfile() {
             )}
           </div>
         </section>
-        <OrderHistory title="Your Orders History" orders={orders} />
+        <OrderHistory
+          title="Your Orders History"
+          orders={orders}
+          onStatusChange={handleStatusChange}
+        />
       </main>
     </div>
   );

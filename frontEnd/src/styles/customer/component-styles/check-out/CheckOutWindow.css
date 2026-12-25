@@ -229,3 +229,21 @@
     flex-direction: column;
   }
 }
+
+#check-out-form textarea {
+  border: 1px solid var(--black-color);
+  padding: 10px 15px;
+  border-radius: 5px;
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+.payment-card.coming-soon {
+  opacity: 0.5;
+  pointer-events: none;
+}
+#btn button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

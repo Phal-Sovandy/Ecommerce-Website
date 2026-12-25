@@ -270,6 +270,7 @@ export function CartProvider({ children }) {
     removeFromCart,
     updateItemQuantity,
     removeAllFromCart,
+    refreshCart: loadCart,
     clearError
   };
 

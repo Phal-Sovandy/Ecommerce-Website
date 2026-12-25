@@ -10,6 +10,10 @@ export function useProfile(id, fetchInfo, fetchOrders) {
     setInfo(await fetchInfo(id));
   }, [id, fetchInfo]);
 
+  const refetchOrders = useCallback(async () => {
+    setOrders(await fetchOrders(id));
+  }, [id, fetchOrders]);
+
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -30,5 +34,5 @@ export function useProfile(id, fetchInfo, fetchOrders) {
     };
   }, [id, fetchInfo, fetchOrders]);
 
-  return { info, orders, status, refetchInfo };
+  return { info, orders, status, refetchInfo, refetchOrders };
 }

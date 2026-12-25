@@ -1,3 +1,4 @@
+import { PLACED_ORDER } from "../../utils/orderFilters.js";
 import models from "../../models/index.js";
 import { Sequelize, Op } from "sequelize";
 import getDateWhereClause from "../../utils/generateDateWhereClause.js";
@@ -20,7 +21,7 @@ export default async function queryTopSellingProducts(timeFilter = "allTime") {
           model: models.Order,
           as: "Order",
           attributes: [],
-          where: orderWhereClause, 
+          where: { ...orderWhereClause, ...PLACED_ORDER }, 
         },
       ],
       group: ["product.asin", "product.title"],

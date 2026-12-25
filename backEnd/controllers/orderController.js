@@ -1,10 +1,15 @@
 import models from "../models/index.js";
+import { CART } from "../utils/orderFilters.js";
 
 // Add product to cart
 export async function addToCart(req, res) {
   // The cart owner always comes from the token, never from the request body.
   const customer_id = req.user.id;
-  const { asin, quantity = 1, option } = req.body;
+  const { asin, option } = req.body;
+  const quantity = Number(req.body.quantity ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+    return res.status(400).json({ success: false, error: "Invalid quantity" });
+  }
   
   console.log(`[${new Date().toISOString()}] --- REQUEST_METHOD: POST - PATH: /orders/cart/add`);
   console.log(`[${new Date().toISOString()}] Customer ${customer_id} is adding product ${asin} to cart`);
@@ -12,7 +17,7 @@ export async function addToCart(req, res) {
   try {
     // 1. Find or create a cart order
     let order = await models.Order.findOne({
-      where: { customer_id, status: 'Processing' }
+      where: { customer_id, ...CART }
     });
 
     if (!order) {
@@ -48,12 +53,12 @@ export async function addToCart(req, res) {
       defaults: { 
         order_id: order.order_id, 
         asin, 
-        quantity: parseInt(quantity, 10) || 1
+        quantity
       }
     });
 
     if (!created) {
-      item.quantity = (parseInt(item.quantity, 10) || 0) + (parseInt(quantity, 10) || 1);
+      item.quantity = (parseInt(item.quantity, 10) || 0) + quantity;
       await item.save();
     }
 
@@ -91,7 +96,7 @@ export async function getCart(req, res) {
   
   try {
     const order = await models.Order.findOne({
-      where: { customer_id, status: "Processing" },
+      where: { customer_id, ...CART },
       include: [
         {
           model: models.OrderedItem,
@@ -170,7 +175,7 @@ export async function removeFromCart(req, res) {
   try {
     // Find the active cart order for the customer
     const order = await models.Order.findOne({
-      where: { customer_id, status: 'Processing' }
+      where: { customer_id, ...CART }
     });
     
     if (!order) {
@@ -220,7 +225,7 @@ export async function clearCart(req, res) {
     
   try {
     const order = await models.Order.findOne({
-      where: { customer_id, status: "Processing" },
+      where: { customer_id, ...CART },
     });
     
     if (!order) {
