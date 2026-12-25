@@ -1,3 +1,4 @@
+import { uploadUrl } from "../config/publicUrl.js";
 import {
   queryAProductInfo,
   queryAllProducts,
@@ -123,7 +124,7 @@ export async function updateProductController(req, res) {
     const additionalImageFiles = req.files?.["images"] || [];
 
     if (mainImageFile) {
-      updatedData.image_url = `http://localhost:3002/uploads/products/${mainImageFile.filename}`;
+      updatedData.image_url = uploadUrl("products", mainImageFile.filename);
     }
 
     const imageIndexes = JSON.parse(req.body.imageIndexes || "[]");
@@ -131,7 +132,7 @@ export async function updateProductController(req, res) {
     if (additionalImageFiles.length > 0 && imageIndexes.length > 0) {
       updatedData.images = {
         files: additionalImageFiles.map(
-          (file) => `http://localhost:3002/uploads/products/${file.filename}`
+          (file) => uploadUrl("products", file.filename)
         ),
         indexes: imageIndexes,
       };

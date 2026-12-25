@@ -1,3 +1,4 @@
+import { uploadUrl } from "../config/publicUrl.js";
 import {
   alterSellerInfo,
   queryAllSellers,
@@ -49,7 +50,7 @@ export async function updateSellerInfoController(req, res) {
     const profileImage = req.files?.["profile_picture"]?.[0];
 
     if (profileImage) {
-      updatedData.profile_picture = `http://localhost:3002/uploads/sellerProfiles/${profileImage.filename}`;
+      updatedData.profile_picture = uploadUrl("sellerProfiles", profileImage.filename);
     }
 
     const updatedSeller = await alterSellerInfo(sellerId, updatedData);

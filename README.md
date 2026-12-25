@@ -23,6 +23,7 @@ All core frontend and backend application logic is included in this repository. 
    - [5.2. Database Setup](#52-database-setup)
    - [5.3. Backend Setup](#53-backend-setup)
    - [5.4. Frontend Setup](#54-frontend-setup)
+   - [5.5. Running with Docker](#55-running-with-docker)
 6. [API Structure](#6-api-structure)
 7. [Planned Enhancements](#7-planned-enhancements)
 8. [Contributing](#8-contributing)
@@ -264,6 +265,19 @@ npm run dev
 ```
 
 > The application will be available at http://localhost:5173 by default (or another Vite-assigned port).
+
+### 5.5. Running with Docker
+
+Runs the frontend, backend and database together. Requires Docker with Docker Compose.
+
+```bash
+cd Ecommerce-Website
+cp .env.sample .env   # then set POSTGRES_PASSWORD and JWT_SECRET
+docker compose up --build -d
+docker compose run --rm seed   # optional: add demo products
+```
+
+The site is available at http://localhost:8080. Only this port is published; nginx forwards `/api` and `/uploads` to the backend. Password reset emails need the `SMTP_*` values in `.env`.
 
 ---
 
